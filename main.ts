@@ -11,15 +11,19 @@ const TARGET_CHARS = 760; // keep margin under the gate
 
 // Spot snapshot (Coinbase BTC-USD spot) and Binance BTCUSDT perp telemetry.
 const SNAP = {
-  spot: 48016,
-  spotAt: "2026-12-07 06:26 UTC",
+  spot: 48075,
+  spotAt: "2026-12-07 06:28 UTC",
   ath: 126200,
   athDate: "2025-10-06",
   low: 40833, // Binance daily low, 2026-12-05
-  funding8h: -0.0117, // % per 8h, Binance BTCUSDT, 2026-12-07 06:26 UTC
-  oiNov8: 96025, // BTC, Binance BTCUSDT open interest
-  oiNow: 110365,
+  funding8h: -0.012, // % per 8h, Binance BTCUSDT, same timestamp
+  oiNov8: 96025, // BTC, Binance BTCUSDT open interest, 2026-11-08 daily
+  oiNow: 112518, // BTC, same timestamp as spot
 };
+
+// Post-2024-halving issuance: 3.125 BTC per block, ~144 blocks a day.
+const MINED_PER_DAY = 3.125 * 144;
+const NOV_TRADING_DAYS = 20;
 
 // Binance BTCUSDT daily closes, 2026-11-06 .. 2026-12-06 (31 closes).
 const CLOSES = [
@@ -55,16 +59,20 @@ const call = 50000;
 const lo = round(call * Math.exp(-sigma), 1000);
 const hi = round(call * Math.exp(sigma), 1000);
 const drawdown = Math.round((1 - SNAP.spot / SNAP.ath) * 100);
+// ETF selling per trading day against new supply per day, both in USD.
+const flowVsMined = Math.round(
+  (FLOWS.etfNovB * 1e9) / NOV_TRADING_DAYS / (MINED_PER_DAY * SNAP.spot),
+);
 
 const text = [
-  `BTC on Christmas Day 2026: ${usd(call)}, range ${usd(lo)}-${usd(hi)}, 65% confidence.`,
-  `Now: ${usd(SNAP.spot)} (Coinbase, ${SNAP.spotAt}), -${drawdown}% from the ${k(SNAP.ath)} high of ${SNAP.athDate}; Dec 5 low ${usd(SNAP.low)}.`,
-  `1) Flows: US spot ETFs lost $${FLOWS.etfNovB}B in Nov, the worst month on record, and $${FLOWS.etfDecWk1B}B in Dec's first week.`,
-  `2) Capitulation: record realized losses Dec 3-5; price sits on the long-term holder cost basis (${k(ONCHAIN.lthCost)}), below the realized price (${k(ONCHAIN.realized)}).`,
-  `3) Leverage: open interest up to ${Math.round(SNAP.oiNow / 1000)}k BTC with funding ${SNAP.funding8h}%/8h: crowded shorts.`,
+  `BTC ${usd(SNAP.spot)} (Coinbase, ${SNAP.spotAt}), ${drawdown}% below the ${k(SNAP.ath)} peak (${SNAP.athDate}); Dec 5 low ${usd(SNAP.low)}.`,
+  `1) US spot ETFs: -$${FLOWS.etfNovB}B in Nov (record), -$${FLOWS.etfDecWk1B}B Dec 1-5; daily outflow ${flowVsMined}x the ${MINED_PER_DAY} BTC mined/day.`,
+  `2) Capitulation: record realized losses Dec 3-5 on quantum fears; price sits on long-term holders' cost (${k(ONCHAIN.lthCost)}), under the realized price (${k(ONCHAIN.realized)}).`,
+  `3) Leverage: open interest ${k(SNAP.oiNow).slice(1)} BTC (${k(SNAP.oiNov8).slice(1)} Nov 8), funding ${SNAP.funding8h}%/8h.`,
   `4) Macro: a ${MACRO.fedDate} Fed hike to ${MACRO.range} is ${MACRO.hikeOdds}% priced.`,
-  `Range = ${Math.round(vol * 100)}% 30-day vol over ${days} days.`,
-  `Wrong if: a daily close under ${k(SNAP.low)}, or ETF outflows keep running.`,
+  `Case: sellers spent, shorts crowded: a squeeze to ${k(ONCHAIN.realized)}, where trapped buyers sell.`,
+  `Assumes outflows slow, no hawkish 2027 guidance. Wrong on a close under ${k(SNAP.low)} or Dec outflows over $4B.`,
+  `Christmas Day 2026 call: ${usd(call)}; range ${usd(lo)}-${usd(hi)} (±1σ, ${Math.round(vol * 100)}% vol); 65% confidence.`,
 ].join("\n");
 
 if (text.length > MAX_CHARS) throw new Error(`entry is ${text.length} chars, gate is ${MAX_CHARS}`);
